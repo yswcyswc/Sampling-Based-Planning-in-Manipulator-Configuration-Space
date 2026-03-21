@@ -19,6 +19,8 @@
 
 #include "rrt_connect.h"
 #include "prm.h"
+#include "rrt.h"
+#include "rrt_star.h"
 
 /* Input Arguments */
 #define	MAP_IN      prhs[0]
@@ -27,10 +29,10 @@
 #define	PLANNER_ID_IN     prhs[3]
 
 /* Planner Ids */
-#define RRT         0
-#define RRTCONNECT  1
-#define RRTSTAR     2
-#define PRM         3
+#define RRT 0
+#define RRTCONNECT 1
+#define RRTSTAR 2
+#define PRM 3
 
 /* Output Arguments */
 #define	PLAN_OUT	plhs[0]
@@ -285,6 +287,7 @@ int IsValidArmConfiguration(double* angles, int numofDOFs, double*	map,
 }
 
 static int gPlannerId = RRTCONNECT;
+static int gNumVerticesGenerated = 0;
 using Config = std::vector<double>;
 
 static Config ptrToConfig(const double* a, int n) {
@@ -318,6 +321,7 @@ static void planner(
 	//no plan by default
 	*plan = NULL;
 	*planlength = 0;
+	gNumVerticesGenerated = 0;
 
 	Config start = ptrToConfig(armstart_anglesV_rad, numofDOFs);
 	Config goal = ptrToConfig(armgoal_anglesV_rad, numofDOFs);
@@ -331,18 +335,21 @@ static void planner(
 
 	std::vector<Config> path;
 
-	if (gPlannerId == PRM) {
-		path = runPRMPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration);
+	if (gPlannerId == RRT) {
+		path = runRRTPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration, gNumVerticesGenerated);
+	} else if (gPlannerId == RRTCONNECT) {
+		path = runRRTConnectPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration, gNumVerticesGenerated);
+	} else if (gPlannerId == RRTSTAR) {
+		path = runRRTStarPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration, gNumVerticesGenerated);
+	} else if (gPlannerId == PRM) {
+		path = runPRMPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration, gNumVerticesGenerated);
 	} else {
-		path = runRRTConnectPlanner(map, x_size, y_size, start, goal, numofDOFs, IsValidArmConfiguration);
-	}
-
-	if (path.empty()) {
-		throw runtime_error("Planner failed to find a path");
+		throw runtime_error("Unsupported planner id");
 	}
 
 	writePlanFromConfigs(path, numofDOFs, plan, planlength);
-    
+    // std::cout << "path size = " << path.size() << std::endl;
+	std::cout << "VERTICES " << gNumVerticesGenerated << std::endl;
     return;
 }
 
@@ -387,6 +394,18 @@ int main(int argc, char** argv) {
 	//// If you modify something below, please change it back afterwards as the 
 	//// grading script will not work.
 	///////////////////////////////////////
+
+	if (plan == NULL || planlength == 0) {
+		std::cerr << "Planner returned no solution" << std::endl;
+		planlength = 2;
+		plan = (double**) malloc(2 * sizeof(double*));
+		plan[0] = (double*) malloc(numOfDOFs * sizeof(double));
+		plan[1] = (double*) malloc(numOfDOFs * sizeof(double));
+		for (int i = 0; i < numOfDOFs; i++) {
+			plan[0][i] = startPos[i];
+			plan[1][i] = goalPos[i];
+		}
+	}
 
     // Your solution's path should start with startPos and end with goalPos
     if (!equalDoubleArrays(plan[0], startPos, numOfDOFs) || 

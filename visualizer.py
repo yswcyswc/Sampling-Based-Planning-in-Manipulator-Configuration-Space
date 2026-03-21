@@ -52,9 +52,9 @@ def createSingleFrame(i, mapData, allPoses, includePrevious):
     linkLength = 10
 
     xs, ys = [xBase], [yBase]
-    for i in range(0, len(curPose)):
-        xs.append(xs[i] + linkLength*np.cos(curPose[i]))
-        ys.append(ys[i] + linkLength*np.sin(curPose[i]))
+    for j in range(0, len(curPose)):
+        xs.append(xs[j] + linkLength*np.cos(curPose[j]))
+        ys.append(ys[j] + linkLength*np.sin(curPose[j]))
     xs = np.array(xs)
     ys = np.array(ys)
     artists.append(plt.plot(xs, ys, color="g", linewidth="2"))
