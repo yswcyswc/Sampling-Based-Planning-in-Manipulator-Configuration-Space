@@ -1,4 +1,4 @@
-# Homework 2: High-DoF Arm Planning
+# High-DoF Arm Planning
 
 ## Compilation
 g++ planner.cpp -o planner.out
